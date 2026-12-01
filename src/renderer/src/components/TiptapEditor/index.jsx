@@ -1,4 +1,4 @@
-import { useEffect, useCallback, useRef, forwardRef, useImperativeHandle } from 'react'
+import { useEffect, useCallback, useRef, useState, forwardRef, useImperativeHandle } from 'react'
 import { useEditor, EditorContent } from '@tiptap/react'
 import { BubbleToolbar } from './BubbleToolbar'
 import FullscreenHeader from './FullscreenHeader'
@@ -56,6 +56,7 @@ const TiptapEditor = forwardRef(function TiptapEditor(
   const onChangeRef = useRef(onChange)
   const onToggleFullScreenRef = useRef(onToggleFullScreen)
   const isExternalUpdateRef = useRef(false)
+  const [charCount, setCharCount] = useState(0)
 
   useEffect(() => { onSaveRef.current = onSave }, [onSave])
   useEffect(() => { onChangeRef.current = onChange }, [onChange])
@@ -85,6 +86,7 @@ const TiptapEditor = forwardRef(function TiptapEditor(
       // list or table, added when the editor is first focused) is not an edit by the user: it must not
       // rewrite the stored document, least of all one that was opened in a repaired form.
       if (!transaction.docChanged) return
+      setCharCount(countChars(editor))
       onChangeRef.current?.(editor.getJSON())
     },
     editorProps: {
@@ -111,6 +113,7 @@ const TiptapEditor = forwardRef(function TiptapEditor(
     isExternalUpdateRef.current = true
     replaceEditorDocument(editor, doc)
     isExternalUpdateRef.current = false
+    setCharCount(countChars(editor))
     if (repaired) warnRepairedRef.current?.()
   }, [editor])
 
@@ -163,7 +166,9 @@ const TiptapEditor = forwardRef(function TiptapEditor(
     selectTaskItemUnderPointer(editor, event.target)
   }, [editor])
 
-  const charCount = countChars(editor)
+  useEffect(() => {
+    setCharCount(countChars(editor))
+  }, [editor])
 
   useEffect(() => {
     onCharCountChange?.(charCount)
