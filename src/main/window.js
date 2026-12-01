@@ -174,13 +174,15 @@ export async function createWindow({ runtimeOverrides }) {
   const workArea = parseWorkAreaOverride(process.env) ?? (quietWindow ? null : screen.getPrimaryDisplay().workAreaSize)
   const size = fitWindowToWorkArea(workArea)
 
+  const isMac = process.platform === 'darwin'
   const window = new BrowserWindow({
-    icon: path.join(__dirname, '../../logo.ico'),
+    icon: path.join(__dirname, isMac ? '../../build/icon.icns' : '../../logo.ico'),
     ...(quietWindow ? { x: -12000, y: -12000 } : {}),
     ...size,
-    frame: false,
+    // macOS supplies the normal traffic-light controls, while Windows keeps Tessera's custom ones.
+    frame: isMac,
     backgroundColor: resolveWindowBackground(startup.config),
-    titleBarStyle: 'hidden',
+    titleBarStyle: isMac ? 'hiddenInset' : 'hidden',
     webPreferences: {
       preload: path.join(__dirname, '../preload/index.js'),
       contextIsolation: true,

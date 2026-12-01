@@ -19,15 +19,20 @@ function resolveSafePath(baseDir, filePath) {
   if (typeof filePath !== 'string' || filePath.length === 0) {
     throw new Error('File path is required')
   }
-  if (path.isAbsolute(filePath)) {
+  const pathApi = /^[A-Za-z]:[\\/]/.test(baseDir) ? path.win32 : path
+  if (pathApi.isAbsolute(filePath)) {
     throw new Error('Absolute paths are not allowed')
   }
+  // A backslash is a separator on Windows but cannot name a safe app data file on POSIX.
+  if (pathApi === path && filePath.includes('\\')) {
+    throw new Error('Unsupported file name')
+  }
 
-  const normalizedBaseDir = path.resolve(baseDir)
-  const resolved = path.resolve(normalizedBaseDir, filePath)
-  const relative = path.relative(normalizedBaseDir, resolved)
+  const normalizedBaseDir = pathApi.resolve(baseDir)
+  const resolved = pathApi.resolve(normalizedBaseDir, filePath)
+  const relative = pathApi.relative(normalizedBaseDir, resolved)
 
-  if (relative.startsWith('..') || path.isAbsolute(relative)) {
+  if (relative.startsWith('..') || pathApi.isAbsolute(relative)) {
     throw new Error('Path traversal detected')
   }
   // The directory itself is not a file: writing "a/.." would put its temporary file beside the
@@ -35,7 +40,7 @@ function resolveSafePath(baseDir, filePath) {
   if (relative === '') {
     throw new Error('Path must name a file inside the data directory')
   }
-  if (relative.split(path.sep).some(hasUnsupportedName)) {
+  if (relative.split(pathApi.sep).some(hasUnsupportedName)) {
     throw new Error('Unsupported file name')
   }
   return resolved

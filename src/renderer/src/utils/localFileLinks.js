@@ -1,54 +1,68 @@
-// Links to files and folders on this computer. They are stored as `file:///C:/folder/name.jpg`
-// URLs, so spaces and brackets in a path need no special care, and shown to the user as a plain
-// Windows path. Only absolute drive paths qualify: a network share would make Windows send the
-// user's credentials to its server, and a relative path has no meaning in a note. The main
-// process checks the path again before it opens anything (see src/main/localFiles.js).
+// Links to files and folders on this computer. They are stored as `file:///...` URLs, so spaces
+// and brackets in a path need no special care. The main process checks the path again before it
+// opens anything (see src/main/localFiles.js).
 
-const DRIVE_PATH = /^([A-Za-z]):[\\/](.*)$/s
-const FILE_URL = /^file:\/\/\/([A-Za-z]):\/(.*)$/is
+const WINDOWS_PATH = /^([A-Za-z]):[\\/](.*)$/s
+const WINDOWS_FILE_URL = /^file:\/\/\/([A-Za-z]):\/(.*)$/is
+const POSIX_FILE_URL = /^file:\/\/\/([^/].*)$/is
 // Characters Windows does not allow in a name, plus control characters.
-const FORBIDDEN_CHARS = /[<>"|?*\u0000-\u001f]/
+const WINDOWS_FORBIDDEN_CHARS = /[<>"|?*\u0000-\u001f]/
 
-// The folders and file name of a path tail, or null when it holds something unsafe.
-function cleanSegments(tail) {
-  const segments = tail.split(/[\\/]+/).filter(Boolean)
-  if (segments.some(segment => segment === '.' || segment === '..' || segment.includes(':'))) return null
-  if (segments.some(segment => FORBIDDEN_CHARS.test(segment))) return null
+function cleanSegments(segments, isWindows) {
+  if (segments.some(segment => segment === '.' || segment === '..')) return null
+  if (isWindows && segments.some(segment => WINDOWS_FORBIDDEN_CHARS.test(segment) || segment.includes(':'))) return null
   return segments
 }
 
-/** `C:\Photos\a b.jpg` (or with forward slashes) as a `file:///` URL, or null if it is not a drive path. */
-export function localPathToFileUrl(input) {
-  const match = DRIVE_PATH.exec(String(input ?? '').trim())
-  if (!match) return null
-  const segments = cleanSegments(match[2])
-  if (!segments) return null
-  return `file:///${match[1].toUpperCase()}:/${segments.map(encodeURIComponent).join('/')}`
+function posixSegments(input) {
+  if (!(input.startsWith('/Users/') || input.startsWith('/Volumes/')) || input.startsWith('//')) return null
+  const segments = input.split('/').filter(Boolean)
+  return segments.length > 0 ? cleanSegments(segments, false) : null
 }
 
-/** The Windows path a `file:///` URL stands for, or null when it is not a local drive path. */
+/** An absolute Windows or POSIX path as a `file:///` URL, or null when it is unsafe. */
+export function localPathToFileUrl(input) {
+  const value = String(input ?? '').trim()
+  const windows = WINDOWS_PATH.exec(value)
+  if (windows) {
+    const segments = cleanSegments(windows[2].split(/[\\/]+/).filter(Boolean), true)
+    if (!segments) return null
+    return `file:///${windows[1].toUpperCase()}:/${segments.map(encodeURIComponent).join('/')}`
+  }
+
+  const segments = posixSegments(value)
+  if (!segments) return null
+  return `file:///${segments.map(encodeURIComponent).join('/')}`
+}
+
+/** The local path a supported `file:///` URL stands for, or null when it is unsafe. */
 export function fileUrlToLocalPath(href) {
-  const match = FILE_URL.exec(String(href ?? '').trim())
-  if (!match) return null
+  const value = String(href ?? '').trim()
+  const windows = WINDOWS_FILE_URL.exec(value)
+  const posix = POSIX_FILE_URL.exec(value)
+  const rawSegments = windows ? windows[2].split('/').filter(Boolean) : posix ? posix[1].split('/').filter(Boolean) : null
+  if (!rawSegments) return null
+
   let segments
   try {
-    segments = match[2].split('/').filter(Boolean).map(decodeURIComponent)
+    segments = rawSegments.map(decodeURIComponent)
   } catch {
     return null
   }
-  // An encoded separator ("%2F") would smuggle a folder change past the checks above.
+  // An encoded separator would smuggle a folder change past the checks above.
   if (segments.some(segment => /[\\/]/.test(segment))) return null
-  const clean = cleanSegments(segments.join('\\'))
-  if (!clean) return null
-  return `${match[1].toUpperCase()}:\\${clean.join('\\')}`
+  const clean = cleanSegments(segments, Boolean(windows))
+  if (!clean || (!windows && !['Users', 'Volumes'].includes(clean[0]))) return null
+  return windows ? `${windows[1].toUpperCase()}:\\${clean.join('\\')}` : `/${clean.join('/')}`
 }
 
 export function isLocalFileHref(href) {
   return fileUrlToLocalPath(href) !== null
 }
 
-/** The name to show for a local path: its last segment, or the drive for a drive root. */
+/** The name to show for a local path: its last segment, or the root for a root path. */
 export function localPathLabel(localPath) {
-  const parts = String(localPath ?? '').split(/[\\/]+/).filter(Boolean)
-  return parts[parts.length - 1] || String(localPath ?? '')
+  const value = String(localPath ?? '')
+  const parts = value.split(/[\\/]+/).filter(Boolean)
+  return parts[parts.length - 1] || (value.startsWith('/') ? '/' : value)
 }

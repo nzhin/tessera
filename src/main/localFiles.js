@@ -3,7 +3,7 @@ import path from 'node:path'
 
 // Links in notes may point at files on this computer. Following one never runs anything: only
 // plain data files (photos, text) are handed to the system's default viewer, and everything
-// else is just shown in Explorer, where the user decides what to do with it.
+// else is only revealed in the system file manager, where the user decides what to do with it.
 export const OPENABLE_EXTENSIONS = new Set([
   '.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp', '.heic', '.heif', '.avif', '.tif', '.tiff',
   '.txt', '.md', '.csv', '.log'
@@ -11,39 +11,56 @@ export const OPENABLE_EXTENSIONS = new Set([
 
 const DRIVE_PATH = /^[A-Za-z]:[\\/]/
 // Characters Windows does not allow in a name, plus control characters.
-const FORBIDDEN_CHARS = /[<>"|?*\u0000-\u001f]/
+const WINDOWS_FORBIDDEN_CHARS = /[<>"|?*\u0000-\u001f]/
 const MAX_PATH_LENGTH = 1024
 
 // The same link opened twice within this long (a double click) opens once.
 const DUPLICATE_OPEN_WINDOW_MS = 1200
 let lastOpen = { path: '', time: 0 }
 
-/**
- * The normalized form of a local Windows path from a link, or null when it is not one we follow:
- * only absolute drive paths. Network shares (opening one sends the user's credentials to that
- * server), relative paths, `..` segments and `:` after the drive (alternate data streams) are
- * all refused.
- */
-export function parseLocalFilePath(input) {
-  if (typeof input !== 'string' || input.length === 0 || input.length > MAX_PATH_LENGTH) return null
-  if (!DRIVE_PATH.test(input) || FORBIDDEN_CHARS.test(input)) return null
+function isWindowsPath(input) {
+  return DRIVE_PATH.test(input)
+}
+
+function parseWindowsPath(input) {
+  if (!isWindowsPath(input) || WINDOWS_FORBIDDEN_CHARS.test(input)) return null
   if (input.slice(2).includes(':')) return null
   const segments = input.slice(3).split(/[\\/]+/)
   if (segments.some(segment => segment === '.' || segment === '..')) return null
   return path.win32.normalize(input)
 }
 
+function parsePosixPath(input) {
+  // Reject network-style paths while allowing paths on a locally mounted volume, including
+  // /Volumes/DriveName. A link is always absolute and may not walk upwards through folders.
+  if ((!(input.startsWith('/Users/') || input.startsWith('/Volumes/'))) || input.startsWith('//') || input.includes('\u0000')) return null
+  const segments = input.split('/').filter(Boolean)
+  if (segments.length === 0 || segments.some(segment => segment === '.' || segment === '..')) return null
+  return path.posix.normalize(input)
+}
+
+/**
+ * The normalized form of a local path from a link, or null when it is not one we follow.
+ * Windows accepts only absolute drive paths; macOS and Linux accept only absolute POSIX paths.
+ * Network shares, relative paths and `..` segments are refused on every platform.
+ */
+export function parseLocalFilePath(input) {
+  if (typeof input !== 'string' || input.length === 0 || input.length > MAX_PATH_LENGTH) return null
+  return isWindowsPath(input) ? parseWindowsPath(input) : parsePosixPath(input)
+}
+
 /** Whether the file's own name marks it as a kind we open directly. */
 export function isOpenableFile(filePath) {
-  const name = path.win32.basename(filePath)
+  const basename = isWindowsPath(filePath) ? path.win32.basename(filePath) : path.posix.basename(filePath)
   // Windows ignores trailing dots and spaces, so "a.exe." is really a.exe.
-  if (/[. ]$/.test(name)) return false
-  return OPENABLE_EXTENSIONS.has(path.win32.extname(name).toLowerCase())
+  if (/[. ]$/.test(basename)) return false
+  const ext = isWindowsPath(filePath) ? path.win32.extname(basename) : path.posix.extname(basename)
+  return OPENABLE_EXTENSIONS.has(ext.toLowerCase())
 }
 
 /**
  * Follows a link to a local path. Resolves to { ok: true, mode } where mode is 'opened' (handed
- * to the default app), 'folder' (a folder, opened in Explorer) or 'revealed' (shown in Explorer),
+ * to the default app), 'folder' (opened in the system file manager) or 'revealed' (shown there),
  * or { ok: false, error } with 'invalid-path', 'not-found', 'network-path' or 'open-failed'.
  */
 export async function openLocalPath(rawPath, { shell, fsApi = fs, now = Date.now } = {}) {
@@ -58,7 +75,7 @@ export async function openLocalPath(rawPath, { shell, fsApi = fs, now = Date.now
   } catch {
     return { ok: false, error: 'not-found' }
   }
-  if (real.startsWith('\\\\')) return { ok: false, error: 'network-path' }
+  if (real.startsWith('\\\\') || real.startsWith('//')) return { ok: false, error: 'network-path' }
 
   const time = now()
   if (lastOpen.path === real && time - lastOpen.time < DUPLICATE_OPEN_WINDOW_MS) {

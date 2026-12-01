@@ -31,11 +31,12 @@ const UNSAFE_PATHS = [
 ]
 
 describe('local path <-> file URL', () => {
-  it('turns Windows paths into file URLs, whatever the slashes', () => {
+  it('turns Windows and macOS paths into file URLs', () => {
     expect(localPathToFileUrl('C:\\Users\\me\\Photos\\a.jpg')).toBe('file:///C:/Users/me/Photos/a.jpg')
     expect(localPathToFileUrl('d:/trip/a.jpg')).toBe('file:///D:/trip/a.jpg')
     expect(localPathToFileUrl('  C:\\a\\b.jpg  ')).toBe('file:///C:/a/b.jpg')
     expect(localPathToFileUrl('C:\\')).toBe('file:///C:/')
+    expect(localPathToFileUrl('/Users/me/Photos/a.jpg')).toBe('file:///Users/me/Photos/a.jpg')
   })
 
   it('encodes spaces, brackets and non-ASCII names', () => {
@@ -50,13 +51,15 @@ describe('local path <-> file URL', () => {
     }
   })
 
-  it('reads a file URL back, and refuses anything but a drive path', () => {
+  it('reads Windows and approved macOS file URLs safely', () => {
     expect(fileUrlToLocalPath('file:///C:/a%20b/c.jpg')).toBe('C:\\a b\\c.jpg')
+    expect(fileUrlToLocalPath('file:///Users/me/a%20b.jpg')).toBe('/Users/me/a b.jpg')
     for (const href of [
       'file://server/share/a.jpg',
       'file:////server/share/a.jpg',
       'file:///etc/passwd',
       'file:///C:/a/../b.jpg',
+      'file:///Users/me/../other/a.jpg',
       'file:///C:/a%2F..%2Fb.jpg', // an encoded separator
       'file:///C:/a%5C..%5Cb.jpg',
       'file:///C:/a.jpg%3Aevil',

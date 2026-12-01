@@ -15,6 +15,9 @@
     "build": "electron-vite build",
     "preview": "electron-vite preview",
     "dist": "npm run clean && npm run build && electron-builder",
+    "dist:mac": "npm run clean && npm run build && electron-builder --mac",
+    "dist:mac:arm64": "npm run clean && npm run build && electron-builder --mac --arm64",
+    "dist:mac:x64": "npm run clean && npm run build && electron-builder --mac --x64",
     "lint": "eslint . --max-warnings 0",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -81,6 +84,15 @@
       "icon": "logo.ico",
       "target": "nsis"
     },
+    "mac": {
+      "icon": "build/icon.icns",
+      "category": "public.app-category.productivity",
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "artifactName": "Tessera-${version}-mac-${arch}.${ext}"
+    },
     "nsis": {
       "oneClick": false,
       "allowElevation": true,
@@ -94,6 +106,7 @@
     "files": [
       "out/**/*",
       "logo.ico",
+      "build/icon.icns",
       "package.json"
     ],
     "electronLanguages": [

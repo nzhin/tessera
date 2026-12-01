@@ -9,7 +9,8 @@ const MAX_GRANTS = 50
 export function createPathGrants({ platform = process.platform } = {}) {
   const granted = new Set()
   const keyOf = (kind, target) => {
-    const resolved = path.resolve(target)
+    const pathApi = platform === 'win32' ? path.win32 : path
+    const resolved = pathApi.resolve(target)
     return `${kind}:${platform === 'win32' ? resolved.toLowerCase() : resolved}`
   }
 

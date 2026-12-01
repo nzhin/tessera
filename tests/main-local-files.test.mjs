@@ -9,9 +9,11 @@ import {
 import { isAppNavigationUrl } from '../src/main/security.js'
 
 describe('parseLocalFilePath', () => {
-  it('accepts absolute drive paths and normalizes the slashes', () => {
+  it('accepts absolute Windows and POSIX paths', () => {
     expect(parseLocalFilePath('C:\\Users\\me\\a.jpg')).toBe('C:\\Users\\me\\a.jpg')
     expect(parseLocalFilePath('d:/trip/a.jpg')).toBe('d:\\trip\\a.jpg')
+    expect(parseLocalFilePath('/Users/me/Photos/a.jpg')).toBe('/Users/me/Photos/a.jpg')
+    expect(parseLocalFilePath('/Volumes/Archive/a.jpg')).toBe('/Volumes/Archive/a.jpg')
   })
 
   it.each([
@@ -29,6 +31,8 @@ describe('parseLocalFilePath', () => {
     'C:\\a\\b\u0000.jpg',
     `C:\\${'a'.repeat(2000)}`,
     'file:///C:/a.jpg',
+    '//server/share/a.jpg',
+    '/Users/me/../other/a.jpg',
     'javascript:alert(1)'
   ])('rejects %j', input => {
     expect(parseLocalFilePath(input)).toBeNull()
