@@ -16,6 +16,21 @@
 - 在页面靠下处选中文字右键时，菜单不再被浮动的格式工具栏盖住；菜单背后加了磨砂，默认风格下更不透明，更易阅读。
 - 默认风格的亮色主题下，有记录的日历日期更容易看出来，并有悬停反馈。
 
+## macOS（Apple Silicon）本地构建
+
+以下产物适用于 Apple Silicon（M1/M2/M3/M4）Mac，由本地构建生成，未经过 Apple 代码签名或公证。首次打开时，在 Finder 中按住 Control 点击 `Tessera.app`，选择「打开」并再次确认；无需关闭 Gatekeeper。
+
+| 文件 | SHA-256 |
+| --- | --- |
+| `Tessera-1.1.0-mac-arm64.dmg` | `28887060a2acba066c91aeb54e13116c8f80339a0231d4f4de37707f350021c6` |
+| `Tessera-1.1.0-mac-arm64.zip` | `056f929cd5b61eb4d384ecfa25192949fe7a52d2a46ac79a490c7a553c158b82` |
+
+在终端中核对下载的文件：
+
+```bash
+shasum -a 256 Tessera-1.1.0-mac-arm64.dmg
+```
+
 ## 安装提示
 
 安装包目前没有代码签名，Windows SmartScreen 首次运行时可能提示“未知发布者”，点「更多信息 → 仍要运行」即可；可以用同一 Release 里的 `SHA256SUMS.txt` 核对下载是否完整。升级前建议先在「设置」里导出一份 ZIP 备份，数据目录不会被升级改动。
