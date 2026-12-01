@@ -37,7 +37,8 @@ function DeleteChartDialog({ card, onCancel, onConfirm }) {
 // The analytics page: a grid of chart cards (line, bar, pie, heatmap) bound to data sections.
 export default function Analytics() {
   const { sections, datesWithData, analytics: cards, saveAnalytics: setCards } = useApp()
-  const { loadedData, loading } = useAnalyticsDays(datesWithData)
+  // Do not read the whole history just to show the empty-state screen.
+  const { loadedData, loading } = useAnalyticsDays(datesWithData, cards.length > 0)
   const cardActions = useAnalyticsCards({ cards, setCards })
   const accentColor = getRenderedAccentColor()
   const palette = useMemo(() => [accentColor, ...SECONDARY_PALETTE], [accentColor])

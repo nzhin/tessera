@@ -28,25 +28,28 @@ function isInDateRange(dateStr, dateFrom, dateTo) {
   return true
 }
 
+// Extract each stored rich-text value once per card. Timeline filtering used to repeatedly parse the
+// same document for search, snippets and word counts, which becomes noticeable with a long history.
+function buildEntryFacts(dayData, sectionById) {
+  return new Map(Object.entries(dayData).flatMap(([id, entry]) => {
+    const section = sectionById.get(id)
+    if (!section || !entry || entry.value === undefined) return []
+    const rawValue = entry.value
+    const text = extractPlainText(rawValue)
+    return [[id, { sec: section, rawValue, text, wordCount: countWords(text) }]]
+  }))
+}
+
 // The sections of one day that pass the filters, each with its text, a snippet and word count.
-function matchSections(dateStr, dayData, sections, { filterSections, query, onlyFavorites }, favoriteLookup) {
-  const sectionIds = filterSections.length === 0 ? Object.keys(dayData) : filterSections
+function matchSections(dateStr, facts, { filterSections, query, onlyFavorites }, favoriteLookup) {
+  const sectionIds = filterSections.length === 0 ? [...facts.keys()] : filterSections
   const needle = query.toLowerCase()
 
   return sectionIds
-    .filter(id => {
-      if (!sections.some(section => section.id === id)) return false
-      const entry = dayData[id]
-      if (!entry || entry.value === undefined) return false
-      return !query || extractPlainText(entry.value).toLowerCase().includes(needle)
-    })
-    .filter(id => !onlyFavorites || favoriteLookup.has(favoriteKey(dateStr, id)))
-    .map(id => {
-      const section = sections.find(item => item.id === id)
-      const rawValue = dayData[id]?.value
-      const text = extractPlainText(rawValue)
-      return { sec: section, text, snippet: getSnippet(text, query), wordCount: countWords(text), rawValue }
-    })
+    .map(id => [id, facts.get(id)])
+    .filter(([, fact]) => fact && (!query || fact.text.toLowerCase().includes(needle)))
+    .filter(([id]) => !onlyFavorites || favoriteLookup.has(favoriteKey(dateStr, id)))
+    .map(([, fact]) => ({ ...fact, snippet: getSnippet(fact.text, query) }))
 }
 
 /**
@@ -59,24 +62,23 @@ function matchSections(dateStr, dayData, sections, { filterSections, query, only
 export function buildTimelineCards({ datesWithData, loadedDates, sections, filters, favoriteLookup }) {
   const { filterSections, sortDesc, query, dateFrom, dateTo, onlyFavorites } = filters
   const ordered = [...datesWithData].sort((a, b) => (sortDesc ? b.localeCompare(a) : a.localeCompare(b)))
+  const sectionById = new Map(sections.map(section => [section.id, section]))
 
   return ordered.map(dateStr => {
     const dayData = loadedDates[dateStr] || {}
     if (!isInDateRange(dateStr, dateFrom, dateTo)) return null
 
-    const sectionResults = matchSections(dateStr, dayData, sections, filters, favoriteLookup)
+    const facts = buildEntryFacts(dayData, sectionById)
+    const sectionResults = matchSections(dateStr, facts, filters, favoriteLookup)
     if (sectionResults.length === 0 && (query || onlyFavorites)) return null
     // With sections selected, days that have none of them are hidden.
     if (sectionResults.length === 0 && filterSections.length > 0) return null
 
-    const totalWords = Object.entries(dayData).reduce((total, [id, entry]) => {
-      if (sections.find(section => section.id === id)?.type === 'number') return total
-      return total + countWords(extractPlainText(entry?.value))
-    }, 0)
-    const recordedSections = Object.keys(dayData)
-      .map(id => sections.find(section => section.id === id))
-      .filter(Boolean)
+    const recordedSections = [...facts.values()].map(fact => fact.sec)
     if (recordedSections.length === 0) return null
+    const totalWords = [...facts.values()].reduce((total, fact) => (
+      fact.sec.type === 'number' ? total : total + fact.wordCount
+    ), 0)
 
     return { dateStr, dayData, sectionResults, totalWords, recordedSections }
   }).filter(Boolean)

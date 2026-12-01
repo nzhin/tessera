@@ -1,17 +1,17 @@
 import { useEffect, useState } from 'react'
 
 /**
- * Every recorded day's entries, keyed by date, read in parallel whenever the list of recorded
- * days changes. Days that cannot be read or parsed are left out. `loading` is true only until the
- * first read has finished (a later re-read keeps showing what it has), so a chart can tell
- * "still reading" from "nothing recorded in this range".
+ * Every recorded day's entries, keyed by date, read in parallel only when a chart can use them.
+ * Days that cannot be read or parsed are left out. `loading` is true only until the first read
+ * has finished (a later re-read keeps showing what it has), so a chart can tell "still reading"
+ * from "nothing recorded in this range".
  */
-export function useAnalyticsDays(datesWithData) {
+export function useAnalyticsDays(datesWithData, enabled = true) {
   const [loadedData, setLoadedData] = useState({})
-  const [loading, setLoading] = useState(datesWithData.length > 0)
+  const [loading, setLoading] = useState(enabled && datesWithData.length > 0)
 
   useEffect(() => {
-    if (!datesWithData.length) {
+    if (!enabled || !datesWithData.length) {
       setLoadedData({})
       setLoading(false)
       return undefined
@@ -36,7 +36,7 @@ export function useAnalyticsDays(datesWithData) {
     }
     loadAll()
     return () => { aborted = true }
-  }, [datesWithData])
+  }, [datesWithData, enabled])
 
   return { loadedData, loading }
 }

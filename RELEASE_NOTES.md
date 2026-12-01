@@ -18,18 +18,7 @@
 
 ## macOS（Apple Silicon）本地构建
 
-以下产物适用于 Apple Silicon（M1/M2/M3/M4）Mac，由本地构建生成，未经过 Apple 代码签名或公证。首次打开时，在 Finder 中按住 Control 点击 `Tessera.app`，选择「打开」并再次确认；无需关闭 Gatekeeper。
-
-| 文件 | SHA-256 |
-| --- | --- |
-| `Tessera-1.1.0-mac-arm64.dmg` | `28887060a2acba066c91aeb54e13116c8f80339a0231d4f4de37707f350021c6` |
-| `Tessera-1.1.0-mac-arm64.zip` | `056f929cd5b61eb4d384ecfa25192949fe7a52d2a46ac79a490c7a553c158b82` |
-
-在终端中核对下载的文件：
-
-```bash
-shasum -a 256 Tessera-1.1.0-mac-arm64.dmg
-```
+本分支新增了 Apple Silicon（M1/M2/M3/M4）Mac 的本地构建配置。macOS 安装包只在对应的 GitHub Release 附加产物与 `SHA256SUMS.txt` 后才可供下载和校验；本地构建、首次打开及校验方法见 [`docs/MACOS.md`](docs/MACOS.md)。
 
 ## 安装提示
 

@@ -28,6 +28,17 @@ if (app.requestSingleInstanceLock()) {
 没有对任何数据做改动。`)
     app.quit()
   })
+  // macOS keeps the app running after the last window is closed. Recreate the window when the
+  // user activates its Dock icon so the process never becomes windowless.
+  app.on('activate', () => {
+    if (appState.mainWindow && !appState.mainWindow.isDestroyed()) return
+    createWindow({ runtimeOverrides }).catch((error) => {
+      console.error('Failed to reopen window:', error)
+      dialog.showErrorBox('Tessera 无法重新打开', `${error.message}
+
+没有对任何数据做改动。`)
+    })
+  })
 } else {
   app.quit()
 }
