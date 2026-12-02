@@ -28,16 +28,25 @@ function isInDateRange(dateStr, dateFrom, dateTo) {
   return true
 }
 
+// Each background batch replaces the outer `loadedDates` object but keeps the parsed day objects.
+// Cache the derived facts by that day object so adding day 401 never reparses days 1–400.
+const entryFactsCache = new WeakMap()
+
 // Extract each stored rich-text value once per card. Timeline filtering used to repeatedly parse the
 // same document for search, snippets and word counts, which becomes noticeable with a long history.
-function buildEntryFacts(dayData, sectionById) {
-  return new Map(Object.entries(dayData).flatMap(([id, entry]) => {
+function buildEntryFacts(dayData, sections, sectionById) {
+  const cached = entryFactsCache.get(dayData)
+  if (cached?.sections === sections) return cached.facts
+
+  const facts = new Map(Object.entries(dayData).flatMap(([id, entry]) => {
     const section = sectionById.get(id)
     if (!section || !entry || entry.value === undefined) return []
     const rawValue = entry.value
     const text = extractPlainText(rawValue)
     return [[id, { sec: section, rawValue, text, wordCount: countWords(text) }]]
   }))
+  entryFactsCache.set(dayData, { sections, facts })
+  return facts
 }
 
 // The sections of one day that pass the filters, each with its text, a snippet and word count.
@@ -65,10 +74,10 @@ export function buildTimelineCards({ datesWithData, loadedDates, sections, filte
   const sectionById = new Map(sections.map(section => [section.id, section]))
 
   return ordered.map(dateStr => {
-    const dayData = loadedDates[dateStr] || {}
-    if (!isInDateRange(dateStr, dateFrom, dateTo)) return null
+    const dayData = loadedDates[dateStr]
+    if (!dayData || !isInDateRange(dateStr, dateFrom, dateTo)) return null
 
-    const facts = buildEntryFacts(dayData, sectionById)
+    const facts = buildEntryFacts(dayData, sections, sectionById)
     const sectionResults = matchSections(dateStr, facts, filters, favoriteLookup)
     if (sectionResults.length === 0 && (query || onlyFavorites)) return null
     // With sections selected, days that have none of them are hidden.

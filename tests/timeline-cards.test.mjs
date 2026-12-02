@@ -96,6 +96,17 @@ describe('building the cards', () => {
     expect(cards).toEqual([])
   })
 
+  it('renders only the days whose background reads have arrived', () => {
+    const cards = buildTimelineCards({
+      datesWithData,
+      loadedDates: { '2026-10-13': loadedDates['2026-10-13'] },
+      sections,
+      filters: noFilters,
+      favoriteLookup: buildFavoriteLookup([])
+    })
+    expect(dates(cards)).toEqual(['2026-10-13'])
+  })
+
   it('does not reorder the list of days it is given', () => {
     const input = ['2026-10-12', '2026-10-10']
     buildTimelineCards({ datesWithData: input, loadedDates, sections, filters: noFilters, favoriteLookup: buildFavoriteLookup([]) })

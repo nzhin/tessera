@@ -1,7 +1,6 @@
 import { format, parseISO } from 'date-fns'
 import { zhCN } from 'date-fns/locale'
 import { favoriteKey } from '../../utils/favorites'
-import { richTextToPlainText } from '../../utils/richText'
 import './TimelineCard.css'
 
 function escapeRegex(text) {
@@ -43,9 +42,7 @@ function SectionTag({ section, favorite }) {
 function OverviewContent({ card, query, showSnippets, favoriteLookup, onToggleFavorite }) {
   const { dateStr, totalWords, recordedSections, sectionResults } = card
   const leadEntry = sectionResults.find(result => result.sec.type !== 'number' && result.text.trim())
-  const leadText = leadEntry
-    ? richTextToPlainText(leadEntry.rawValue).replace(/\s+/g, ' ').slice(0, 140)
-    : ''
+  const leadText = leadEntry ? leadEntry.text.replace(/\s+/g, ' ').slice(0, 140) : ''
 
   return (
     <>

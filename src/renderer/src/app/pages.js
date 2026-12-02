@@ -31,8 +31,9 @@ export function preloadPage(pathname) {
 }
 
 /**
- * Once the record page settles, fetch the remaining page chunks in the background. The short
- * timeout keeps a long-running idle task from making the first page switch wait for its chunk.
+ * Warm the other page chunks only when the renderer is genuinely idle. A target that the user
+ * hovers, focuses, or clicks is still preloaded immediately through `preloadPage`; background
+ * warming must never compete with first-screen editing or scrolling.
  */
 export function preloadPagesWhenIdle() {
   const queue = Object.values(pageLoaders)
@@ -43,8 +44,8 @@ export function preloadPagesWhenIdle() {
     schedule()
   }
   const schedule = () => {
-    if (typeof requestIdleCallback === 'function') requestIdleCallback(next, { timeout: 600 })
-    else setTimeout(next, 120)
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(next)
+    else setTimeout(next, 1000)
   }
-  setTimeout(schedule, 400)
+  setTimeout(schedule, 1000)
 }
