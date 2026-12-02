@@ -136,6 +136,13 @@ describe('openLocalPath', () => {
     expect(shell.openPath).not.toHaveBeenCalled()
   })
 
+  it('refuses a macOS link whose symlink target escapes the allowed folders', async () => {
+    const fsApi = fsFor({ '/Users/me/linked.txt': { real: '/private/secret.txt', stat: file } })
+    expect(await openLocalPath('/Users/me/linked.txt', { shell, fsApi })).toEqual({ ok: false, error: 'invalid-path' })
+    expect(shell.openPath).not.toHaveBeenCalled()
+    expect(shell.showItemInFolder).not.toHaveBeenCalled()
+  })
+
   it('opens a double-clicked link once', async () => {
     const fsApi = fsFor({ 'C:\\p\\a.jpg': { stat: file } })
     let clock = 1000

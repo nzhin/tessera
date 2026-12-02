@@ -30,10 +30,14 @@ function parseWindowsPath(input) {
   return path.win32.normalize(input)
 }
 
+function isAllowedPosixPath(input) {
+  return input.startsWith('/Users/') || input.startsWith('/Volumes/')
+}
+
 function parsePosixPath(input) {
   // Reject network-style paths while allowing paths on a locally mounted volume, including
   // /Volumes/DriveName. A link is always absolute and may not walk upwards through folders.
-  if ((!(input.startsWith('/Users/') || input.startsWith('/Volumes/'))) || input.startsWith('//') || input.includes('\u0000')) return null
+  if (!isAllowedPosixPath(input) || input.startsWith('//') || input.includes('\u0000')) return null
   const segments = input.split('/').filter(Boolean)
   if (segments.length === 0 || segments.some(segment => segment === '.' || segment === '..')) return null
   return path.posix.normalize(input)
@@ -76,6 +80,9 @@ export async function openLocalPath(rawPath, { shell, fsApi = fs, now = Date.now
     return { ok: false, error: 'not-found' }
   }
   if (real.startsWith('\\\\') || real.startsWith('//')) return { ok: false, error: 'network-path' }
+  // A symlink from an allowed macOS folder can otherwise resolve to any local path. Validate the
+  // final target as well as the link text before asking the operating system to open or reveal it.
+  if (!isWindowsPath(target) && !isAllowedPosixPath(real)) return { ok: false, error: 'invalid-path' }
 
   const time = now()
   if (lastOpen.path === real && time - lastOpen.time < DUPLICATE_OPEN_WINDOW_MS) {
