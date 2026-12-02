@@ -19,7 +19,21 @@ import { NUMBER_DEFAULT_MODE, getNumberDefaultMode } from './sectionDefaults'
 
 const isLineOrBar = (card) => card.type === 'line' || card.type === 'bar'
 
-const wordCount = (value) => extractPlainText(value).replace(/\s+/g, '').length
+// Many chart cards can count the same stored rich-text value. Cache by the immutable stored
+// value (usually a serialized JSON string) so Analytics does not parse it once per card/series.
+const wordCountCache = new Map()
+const WORD_COUNT_CACHE_LIMIT = 4000
+
+const wordCount = (value) => {
+  const key = typeof value === 'string' ? value : null
+  if (key !== null && wordCountCache.has(key)) return wordCountCache.get(key)
+  const count = extractPlainText(value).replace(/\s+/g, '').length
+  if (key !== null) {
+    if (wordCountCache.size >= WORD_COUNT_CACHE_LIMIT) wordCountCache.clear()
+    wordCountCache.set(key, count)
+  }
+  return count
+}
 
 function isCarryNumberSection(section) {
   return section?.type === 'number' && getNumberDefaultMode(section) === NUMBER_DEFAULT_MODE.CARRY
@@ -89,21 +103,25 @@ export function hasChartBindingData(dateStr, bindings, loadedData) {
   })
 }
 
-// The recorded days, oldest first. Sorted once per loaded data set (a new set replaces the old one
-// whenever a day changes), not once per point of a long chart.
-const sortedDatesCache = new WeakMap()
-function sortedRecordedDates(loadedData) {
-  let dates = sortedDatesCache.get(loadedData)
-  if (!dates) {
-    dates = Object.keys(loadedData).sort()
-    sortedDatesCache.set(loadedData, dates)
+// The recorded days, oldest first. Derived indexes are reused by every chart while an Analytics
+// load is stable, rather than sorting/scanning the same history separately for each card.
+const analyticsIndexCache = new WeakMap()
+function getAnalyticsIndex(loadedData) {
+  let index = analyticsIndexCache.get(loadedData)
+  if (!index) {
+    index = { dates: Object.keys(loadedData).sort(), carriedNumbers: new Map() }
+    analyticsIndexCache.set(loadedData, index)
   }
-  return dates
+  return index
 }
 
 // The latest number recorded before `dateStr` (for number sections that carry their value over).
 function findRecentNumberValue(dateStr, sectionId, loadedData) {
-  const dates = sortedRecordedDates(loadedData)
+  const index = getAnalyticsIndex(loadedData)
+  const cached = index.carriedNumbers.get(sectionId)
+  if (cached?.has(dateStr)) return cached.get(dateStr)
+
+  const dates = index.dates
   // First day that is not before `dateStr`; everything left of it is earlier.
   let low = 0
   let high = dates.length
@@ -112,11 +130,18 @@ function findRecentNumberValue(dateStr, sectionId, loadedData) {
     if (dates[middle] < dateStr) low = middle + 1
     else high = middle
   }
+  let result = 0
   for (let i = low - 1; i >= 0; i -= 1) {
     const entry = loadedData[dates[i]]?.[sectionId]
-    if (hasStoredValue(entry)) return finiteNumber(entry.value)
+    if (hasStoredValue(entry)) {
+      result = finiteNumber(entry.value)
+      break
+    }
   }
-  return 0
+  const values = cached || new Map()
+  values.set(dateStr, result)
+  index.carriedNumbers.set(sectionId, values)
+  return result
 }
 
 // A number a chart can draw: text that reads as infinity ("1e999") or as nothing counts as 0.

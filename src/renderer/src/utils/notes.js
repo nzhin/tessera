@@ -240,9 +240,19 @@ export function editNote(note, patch) {
   }
 }
 
-// `nextNote` swapped into the list, which stays in order.
+// `nextNote` swapped into the list, which stays in order. Editing one note used to sort the
+// complete collection on every editor transaction. Remove and reinsert only that note instead,
+// retaining every unaffected object's identity so memoized list rows can stay quiet.
 export function replaceNote(notes, nextNote) {
-  return notes.map(note => (note.id === nextNote.id ? { ...note, ...nextNote } : note)).sort(compareNotes)
+  const currentIndex = notes.findIndex(note => note.id === nextNote.id)
+  if (currentIndex < 0) return notes
+
+  const updated = { ...notes[currentIndex], ...nextNote }
+  const next = [...notes]
+  next.splice(currentIndex, 1)
+  const targetIndex = next.findIndex(note => compareNotes(updated, note) < 0)
+  next.splice(targetIndex < 0 ? next.length : targetIndex, 0, updated)
+  return next
 }
 
 export function deleteNoteConfirmation(note) {

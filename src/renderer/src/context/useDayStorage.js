@@ -41,19 +41,13 @@ export function useDayStorage() {
   }, [readDayDataStrict])
 
   const refreshDates = useCallback(async () => {
-    const rawDates = await window.api.fs.scanDates()
-    const checked = await Promise.all(rawDates.map(async (dateStr) => {
-      try {
-        return Object.keys(await readDayDataStrict(dateStr)).length > 0 ? dateStr : null
-      } catch {
-        // The file is there but unreadable: keep the day visible so it can be opened and looked at.
-        return dateStr
-      }
-    }))
-    const withData = checked.filter(Boolean)
-    setDatesWithData(withData)
-    return withData
-  }, [readDayDataStrict])
+    // `scanDates` has already found each JSON day file. Do not immediately reread and parse every
+    // one during startup: a long history made the landing screen wait on hundreds of extra IPC
+    // round-trips. Empty day files are harmless in the date index and disappear on their next save.
+    const dates = await window.api.fs.scanDates()
+    setDatesWithData(dates)
+    return dates
+  }, [])
 
   // Empty entries are not written; a day left with none has its file removed.
   const writeDayData = useCallback(async (dateStr, data) => {

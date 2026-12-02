@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import SelectMenu from '../../components/SelectMenu'
 import {
   DATE_FILTER,
@@ -116,7 +117,7 @@ function NoteFilters({ showArchived, onShowArchived, dateFilter, onDateFilterCha
   )
 }
 
-function NoteListItem({ note, index, active, onSelect, onContextMenu }) {
+const NoteListItem = memo(function NoteListItem({ note, index, active, onSelect, onContextMenu }) {
   const dateLink = normalizeDateLink(note.dateLink)
   return (
     <button
@@ -140,7 +141,7 @@ function NoteListItem({ note, index, active, onSelect, onContextMenu }) {
       </div>
     </button>
   )
-}
+})
 
 // The left column: title and new button, search, filters and the list of notes.
 export default function NotesListPanel({

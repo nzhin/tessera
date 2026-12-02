@@ -175,6 +175,18 @@ describe('ordering and editing', () => {
     expect(next.map(note => note.id)).toEqual(['a', 'b'])
   })
 
+  it('keeps untouched note objects while moving only the edited note', () => {
+    const untouched = { id: 'b', pinned: false, updatedAt: '2026-02-01T00:00:00Z' }
+    const notes = [
+      { id: 'c', pinned: true, updatedAt: '2025-01-01T00:00:00Z' },
+      untouched,
+      { id: 'a', pinned: false, updatedAt: '2026-01-01T00:00:00Z' }
+    ]
+    const next = replaceNote(notes, { id: 'a', pinned: false, updatedAt: '2026-03-01T00:00:00Z' })
+    expect(next.map(note => note.id)).toEqual(['c', 'a', 'b'])
+    expect(next.find(note => note.id === 'b')).toBe(untouched)
+  })
+
   it('words the delete confirmation with the note title', () => {
     const confirmation = deleteNoteConfirmation({ title: '计划' })
     expect(confirmation.message).toContain('「计划」')

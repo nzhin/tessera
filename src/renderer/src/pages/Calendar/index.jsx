@@ -1,6 +1,9 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { endOfWeek, format, isSameDay, parseISO, startOfWeek } from 'date-fns'
+import {
+  eachDayOfInterval, endOfMonth, endOfWeek, endOfYear, format, isSameDay, parseISO,
+  startOfMonth, startOfWeek, startOfYear
+} from 'date-fns'
 import { zhCN } from 'date-fns/locale'
 import { useApp } from '../../context/AppContext'
 import Presence from '../../components/Presence'
@@ -24,6 +27,21 @@ const EDIT_PREFIX = 'edit-countdown:'
 const MENU_NAME_LIMIT = 12
 const MENU_COUNTDOWN_LIMIT = 5
 const DRAWER_EXIT_MS = 220 // the drawer's own exit animation lasts 200
+
+// Month and year grids include the leading and trailing days that complete their weeks. Build the
+// exact on-screen span once so rendering a large year view does not repeat countdown matching for
+// every cell on unrelated state changes.
+function visibleInterval(view, cursor) {
+  if (view === 'week') {
+    return { start: startOfWeek(cursor, { weekStartsOn: 1 }), end: endOfWeek(cursor, { weekStartsOn: 1 }) }
+  }
+  const start = view === 'year' ? startOfYear(cursor) : startOfMonth(cursor)
+  const end = view === 'year' ? endOfYear(cursor) : endOfMonth(cursor)
+  return {
+    start: startOfWeek(start, { weekStartsOn: 1 }),
+    end: endOfWeek(end, { weekStartsOn: 1 })
+  }
+}
 
 function headerTitle(view, cursor) {
   if (view === 'month') return format(cursor, 'yyyy年MM月', { locale: zhCN })
@@ -54,6 +72,15 @@ export default function Calendar() {
   const intentCount = useRef(0)
   const datesSet = useMemo(() => new Set(datesWithData), [datesWithData])
   const countdowns = useMemo(() => readCountdowns(storedCountdowns), [storedCountdowns])
+  const countdownsByDate = useMemo(() => {
+    const byDate = new Map()
+    const { start, end } = visibleInterval(view, cursor)
+    for (const day of eachDayOfInterval({ start, end })) {
+      const onDay = countdownsOn(countdowns, day)
+      if (onDay.length) byDate.set(format(day, 'yyyy-MM-dd'), onDay)
+    }
+    return byDate
+  }, [countdowns, cursor, view])
 
   const openDrawer = useCallback((request = null) => {
     // The nonce makes asking for the same thing twice count as asking again.
@@ -82,12 +109,15 @@ export default function Calendar() {
     ], { scope: 'calendar-day', date: format(date, 'yyyy-MM-dd') })
   }
 
-  const getDayStatus = (date) => ({
-    today: isSameDay(date, today),
-    selected: isSameDay(date, selectedDate),
-    hasData: datesSet.has(format(date, 'yyyy-MM-dd')),
-    countdowns: countdownsOn(countdowns, date)
-  })
+  const getDayStatus = useCallback((date) => {
+    const dateKey = format(date, 'yyyy-MM-dd')
+    return {
+      today: isSameDay(date, today),
+      selected: isSameDay(date, selectedDate),
+      hasData: datesSet.has(dateKey),
+      countdowns: countdownsByDate.get(dateKey) || []
+    }
+  }, [countdownsByDate, datesSet, selectedDate, today])
 
   const title = headerTitle(view, cursor)
   const View = VIEW_COMPONENTS[view]
