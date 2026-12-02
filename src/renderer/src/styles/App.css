@@ -155,10 +155,9 @@
 .app-main > * {
   position: relative;
   z-index: 1;
-  /* `backwards`, not `both`: a transform animation that keeps filling forwards makes this
-   * element the containing block of every `position: fixed` descendant, which squeezed the
-   * fullscreen editors into the page area instead of the whole window. */
-  animation: pageIn 260ms var(--ease-out) backwards;
+  /* Route changes already mount and lay out a full page. Do not put that entire tree in a
+   * composited animation layer: it delays the ready frame and is particularly expensive with
+   * rich-text editors and glass surfaces. Individual controls retain their local motion. */
 }
 
 .app-main > .notes-fullscreen-active-parent {

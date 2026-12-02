@@ -4,6 +4,7 @@ import { useApp } from '../context/AppContext'
 import { isThemeToggleAvailable } from '../theme/appearanceRegistry'
 import { APPEARANCE_MESSAGE_KEYS, appearanceText } from '../theme/appearanceMessages'
 import BrandMark from '../components/BrandMark'
+import { preloadPage } from './pages'
 
 const NAV_ITEMS = [
   { to: '/today', icon: '✎', label: '记录' },
@@ -72,6 +73,9 @@ export default function Sidebar({ width, onResizeStart, onOpenOnboarding, onOpen
             className={({ isActive }) =>
               `nav-item ${isActive || (item.to === '/today' && location.pathname === '/') ? 'active' : ''}`
             }
+            onMouseEnter={() => preloadPage(item.to)}
+            onFocus={() => preloadPage(item.to)}
+            onMouseDown={() => preloadPage(item.to)}
           >
             <span className="nav-icon">{item.icon}</span>
             <span className="nav-label">{item.label}</span>
